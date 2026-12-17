@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Redirect Mapper - free 301 redirect generator for site migrations</title>
+<meta name="description" content="Paste or upload your old and new sitemaps. Get a matched list of 301 redirects and ready-to-paste .htaccess, Nginx and Netlify rules. Runs in your browser, nothing is uploaded.">
+<link rel="canonical" href="https://itsdarshanpatel.github.io/redirect-mapper/">
+<style>
+:root{--bg:#0b0d12;--card:#141824;--line:#262c3d;--tx:#e8ebf3;--mu:#98a0b5;--ac:#7c9cff;--ok:#38d39f;--wa:#ffb84d;--er:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+a{color:var(--ac)}main{max-width:1100px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:clamp(1.7rem,4vw,2.4rem);margin:0 0 6px}p.lead{color:var(--mu);margin:0 0 24px;max-width:70ch}
+.grid{display:grid;gap:16px;grid-template-columns:1fr 1fr}@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+label{font-weight:600;display:block;margin-bottom:6px}textarea{width:100%;min-height:200px;background:#0d1019;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+input[type=file]{margin-top:8px;color:var(--mu);max-width:100%}input[type=number],input[type=text]{background:#0d1019;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+button{background:var(--ac);color:#0b0d12;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer;font-size:15px}button.sec{background:#222a3d;color:var(--tx)}button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:16px 0}.mu{color:var(--mu);font-size:14px}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.pill{background:#1b2133;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-all}th{color:var(--mu);font-weight:600;position:sticky;top:0;background:var(--card)}
+.tw{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.c-hi{color:var(--ok)}.c-md{color:var(--wa)}.c-lo{color:var(--er)}
+pre{background:#0d1019;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;max-height:340px;font-size:12.5px;margin:8px 0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button{background:#1b2133;color:var(--mu)}.tabs button[aria-selected=true]{background:var(--ac);color:#0b0d12}
+.warn{background:#2a2112;border:1px solid #5a4516;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}
+footer{margin-top:40px;color:var(--mu);font-size:14px}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Redirect Mapper</h1>
+<p class="lead">Moving or redesigning a website? Paste your <strong>old</strong> and <strong>new</strong> URL lists (sitemap XML, CSV or one URL per line). The tool matches each old page to its best new page and writes the 301 redirects for you. Everything runs in your browser, nothing is uploaded.</p>
+
+<div class="grid">
+  <div class="card"><label for="oldIn">Old URLs</label>
+    <textarea id="oldIn" placeholder="https://old-site.com/about-us.html&#10;https://old-site.com/blog/2019/my-post/&#10;..." spellcheck="false"></textarea>
+    <input type="file" id="oldFile" accept=".xml,.csv,.txt" aria-label="Upload old URL list"><div class="mu" id="oldCount">0 URLs</div></div>
+  <div class="card"><label for="newIn">New URLs</label>
+    <textarea id="newIn" placeholder="https://new-site.com/about-us/&#10;https://new-site.com/blog/my-post/&#10;..." spellcheck="false"></textarea>
+    <input type="file" id="newFile" accept=".xml,.csv,.txt" aria-label="Upload new URL list"><div class="mu" id="newCount">0 URLs</div></div>
+</div>
+
+<div class="row">
+  <label class="mu" style="margin:0">Unmatched pages go to
+    <input type="text" id="fallback" placeholder="/ (leave empty to skip)" size="22" style="margin-left:6px"></label>
+  <label class="mu" style="margin:0">Minimum match <input type="number" id="thr" value="55" min="30" max="95" style="width:70px;margin-left:6px">%</label>
+  <button id="go">Match URLs</button>
+  <button class="sec" id="demo" type="button">Load an example</button>
+</div>
+
+<section id="out" hidden aria-live="polite">
+  <div class="stats" id="stats"></div>
+  <div id="probs"></div>
+  <div class="card">
+    <div class="row" style="margin-top:0"><strong>Matches</strong>
+      <label class="mu" style="margin:0"><input type="checkbox" id="onlyReview"> show only matches to review (below 90%)</label></div>
+    <div class="tw"><table><thead><tr><th>Old URL</th><th>New URL</th><th>Match</th><th>How</th></tr></thead><tbody id="tb"></tbody></table></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="row" style="margin-top:0">
+      <strong>Export</strong>
+      <label class="mu" style="margin:0">Only matches of at least <input type="number" id="minConf" value="55" min="0" max="100" style="width:70px">%</label>
+      <label class="mu" style="margin:0"><input type="checkbox" id="keepHost"> keep full domain in targets</label>
+    </div>
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" aria-selected="true" data-f="htaccess">.htaccess (Apache / LiteSpeed)</button>
+      <button role="tab" aria-selected="false" data-f="nginx">Nginx</button>
+      <button role="tab" aria-selected="false" data-f="netlify">Netlify / Cloudflare _redirects</button>
+      <button role="tab" aria-selected="false" data-f="csv">CSV (for Redirection plugin)</button>
+    </div>
+    <pre id="code" tabindex="0"></pre>
+    <div class="row" style="margin:0"><button id="copy">Copy</button><button class="sec" id="dl">Download file</button><span class="mu" id="msg" role="status"></span></div>
+  </div>
+</section>
+
+<footer>
+<p><strong>How matching works:</strong> exact path (100%), same last part of the URL (92%), then similar words in the URL (up to 89%). Always check anything below 90% by hand. Redirect rules are not applied to your site by this page; test a few URLs after you paste them, and keep a backup of <code>.htaccess</code>.</p>
+<p>Free and open source (MIT). Built by <a href="https://itsdarshanpatel.com">Darshan Patel</a>, WordPress developer. <a href="https://github.com/itsdarshanpatel/redirect-mapper">Source on GitHub</a>.</p>
+</footer>
+</main>
+<script src="mapper.js"></script>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  var rows=[],fmt='htaccess';
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function count(){$('oldCount').textContent=RedirectMapper.parseList($('oldIn').value).length+' URLs';$('newCount').textContent=RedirectMapper.parseList($('newIn').value).length+' URLs'}
+  ['oldIn','newIn'].forEach(function(id){$(id).addEventListener('input',count)});
+  [['oldFile','oldIn'],['newFile','newIn']].forEach(function(p){
+    $(p[0]).addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;if(f.size>20*1024*1024){alert('File is larger than 20 MB.');return}
+      var r=new FileReader();r.onload=function(){$(p[1]).value=String(r.result);count()};r.readAsText(f)});
+  });
+  $('demo').addEventListener('click',function(){
+    $('oldIn').value=['https://old-site.com/about-us.html','https://old-site.com/services/web-design','https://old-site.com/blog/2019/my-first-post/','https://old-site.com/contact.php','https://old-site.com/products?id=3','https://old-site.com/random-page'].join('\n');
+    $('newIn').value=['https://new-site.com/about-us/','https://new-site.com/web-design-services/','https://new-site.com/blog/my-first-post/','https://new-site.com/contact/','https://new-site.com/shop/'].join('\n');count();
+  });
+  function conf(c){return c>=90?'c-hi':c>=60?'c-md':'c-lo'}
+  function draw(){
+    var only=$('onlyReview').checked,html='';
+    rows.forEach(function(r){
+      if(r.skip)return; if(only&&r.confidence>=90&&r.target)return;
+      html+='<tr><td>'+esc(r.old)+'</td><td>'+(r.target?esc(r.target):'<span class="c-lo">no match</span>')+'</td><td class="'+conf(r.confidence)+'">'+(r.target?r.confidence+'%':'-')+'</td><td>'+esc(r.method)+'</td></tr>';
+    });
+    $('tb').innerHTML=html||'<tr><td colspan="4" class="mu">Nothing to show.</td></tr>';
+  }
+  function list(){return RedirectMapper.rules(rows,{minConfidence:Math.max(0,Math.min(100,parseInt($('minConf').value,10)||0))})}
+  function code(){
+    var l=list(),k=$('keepHost').checked,t;
+    if(fmt==='htaccess')t=RedirectMapper.htaccess(l,k);else if(fmt==='nginx')t=RedirectMapper.nginx(l,k);else if(fmt==='netlify')t=RedirectMapper.netlify(l,k);else t=RedirectMapper.csv(l);
+    $('code').textContent=l.length?t:'No redirect rules to write yet. Lower the minimum match or add a fallback page.';
+    var pr=RedirectMapper.problems(l),h='';
+    if(pr.length)h='<div class="warn"><strong>Check these:</strong> '+pr.slice(0,8).map(function(p){return esc(p.path)+' ('+p.type+')'}).join(', ')+(pr.length>8?' and '+(pr.length-8)+' more':'')+'. A chain sends visitors through two redirects; a loop never ends. Point the first rule straight to the final page.</div>';
+    $('probs').innerHTML=h;
+  }
+  $('go').addEventListener('click',function(){
+    var o=RedirectMapper.parseList($('oldIn').value),n=RedirectMapper.parseList($('newIn').value);
+    if(!o.length||!n.length){alert('Add at least one old URL and one new URL.');return}
+    if(o.length>20000||n.length>20000){alert('Please use at most 20,000 URLs per list.');return}
+    var thr=Math.max(30,Math.min(95,parseInt($('thr').value,10)||55));
+    var fb=$('fallback').value.trim();
+    $('go').disabled=true;
+    setTimeout(function(){
+      rows=RedirectMapper.match(o,n,{threshold:thr,fallback:fb});
+      var m=rows.filter(function(r){return r.target&&!r.skip}),ex=m.filter(function(r){return r.confidence>=90}).length;
+      $('stats').innerHTML='<span class="pill">'+o.length+' old URLs</span><span class="pill c-hi">'+ex+' confident</span><span class="pill c-md">'+(m.length-ex)+' to review</span><span class="pill c-lo">'+rows.filter(function(r){return !r.target&&!r.skip}).length+' unmatched</span>';
+      $('minConf').value=thr;$('out').hidden=false;draw();code();$('go').disabled=false;$('out').scrollIntoView({behavior:'smooth'});
+    },20);
+  });
+  $('onlyReview').addEventListener('change',draw);
+  $('minConf').addEventListener('input',code);$('keepHost').addEventListener('change',code);
+  $('tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;fmt=b.dataset.f;[].forEach.call($('tabs').children,function(x){x.setAttribute('aria-selected',x===b)});code()});
+  $('copy').addEventListener('click',function(){var t=$('code').textContent;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){$('msg').textContent='Copied.'},function(){var r=document.createRange();r.selectNodeContents($('code'));var s=getSelection();s.removeAllRanges();s.addRange(r);$('msg').textContent='Selected. Press Ctrl+C.'})});
+  $('dl').addEventListener('click',function(){var ext={htaccess:'htaccess.txt',nginx:'nginx-redirects.conf',netlify:'_redirects',csv:'redirects.csv'}[fmt];var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('code').textContent],{type:'text/plain'}));a.download=ext;document.body.appendChild(a);a.click();a.remove()});
+  count();
+})();
+</script>
+</body>
+</html>
