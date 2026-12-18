@@ -1,4 +1,4 @@
-# Patel Labs Redirect Mapper
+# Speedwright Redirect Mapper
 
 Free browser tool that matches the URLs of an old website to a new one and writes the 301 redirects.
 
